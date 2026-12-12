@@ -1,0 +1,46 @@
+name: Build AirGrab APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source archive
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract AirGrab project
+        run: |
+          unzip -q AirGrab_Android_Studio_Project.zip
+          test -f AirGrab/app/build.gradle.kts
+
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle wrapper
+        working-directory: AirGrab
+        run: bash setup.sh
+
+      - name: Build debug APK and run unit tests
+        working-directory: AirGrab
+        run: ./gradlew --no-daemon :app:assembleDebug :app:testDebugUnitTest
+
+      - name: Upload AirGrab APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirGrab-APK
+          path: AirGrab/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
